@@ -54,7 +54,7 @@ The system uses a **programmatic pipeline** (not LLM-driven handoffs) for reliab
 
 All agents share a `ResearchContext` (`research/context.py`) with immutable `ResearchInfrastructure` and mutable `ResearchState`.
 
-**Detailed references:** @docs/pipeline.md (pipeline flow, modules, tools, persistence), @docs/models.md (data models, context), @docs/probes.md (probe registry, design patterns, planned probes).
+**Detailed references:** @docs/pipeline.md (pipeline flow, modules, tools, persistence), @docs/models.md (data models, context), @docs/probes.md (probe registry, design patterns for new probes).
 
 ## NIST Privacy Requirements
 

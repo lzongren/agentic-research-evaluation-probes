@@ -33,7 +33,7 @@ Citation IDs are 1-based integers assigned sequentially by `CitationTracker`. Th
 - `BaseVerdict` -- Base class with `verdict: str`, `score: float`, `rationale: str`. All verdict types inherit from this.
 - `CitationVerdict(BaseVerdict)` -- Adds `citation_id`, `citing_sentence`, `source_chunk_text`, `source_file`, `source_heading`. Used by per-citation probes.
 - `SectionVerdict(BaseVerdict)` -- Adds `details: dict`. Used by per-section probes.
-- `ProbeResult` -- Aggregated result: `probe_name`, `section_title`, `verdicts: list[BaseVerdict]`, `mean_score: float`, `summary: dict` (probe-specific aggregate metrics).
+- `ProbeResult` -- Aggregated result: `probe_name`, `section_title`, `verdicts: list[SerializeAsAny[BaseVerdict]]`, `mean_score: float`, `summary: dict` (probe-specific aggregate metrics). The `SerializeAsAny` wrapper ensures polymorphic verdict subclasses (`CitationVerdict`, `SectionVerdict`) serialize their full subclass fields via `model_dump()` rather than being narrowed to the `BaseVerdict` fields.
 
 ## Shared Context (`research/context.py`)
 

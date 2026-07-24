@@ -10,7 +10,7 @@ Evaluation probes are LM-judge evaluators that run after each section is written
 
 ## Probe Registry (`probes/__init__.py`)
 
-- `ProbeFunc` -- Type alias for the standard probe signature: `async (SectionResult, list[Finding], ResearchContext) -> ProbeResult`.
+- `ProbeFunc` -- Type alias for the standard probe signature: `async (SectionResult, list[Finding], ResearchContext, on_progress: Callable[[int, int], Awaitable[None]] | None = None) -> ProbeResult`. The trailing `on_progress` callback is optional; `run_probes` passes it through to every probe so the probe can report per-citation progress as each judge call finishes.
 - `_PROBE_REGISTRY: list[ProbeFunc]` -- List of registered probe functions, populated at import time.
 - `register_probe(func)` -- Decorator that appends a probe function to the registry. Apply to the public `run_<name>_probe` function in each probe module.
 - `run_probes(section_result, section_evidence, context)` -- Dispatcher that iterates the registry and calls each probe, storing results on `section_result.probe_results`.
@@ -19,6 +19,7 @@ Evaluation probes are LM-judge evaluators that run after each section is written
 ## Shared Judge Utility (`probes/_judge.py`)
 
 - `call_judge(client, model, prompt, response_schema, temperature) -> T` -- Generic async helper that calls `beta.chat.completions.parse()` with any Pydantic response schema. Raises on failure; callers handle exceptions and produce error verdicts.
+- `gather_with_progress(tasks, on_progress) -> list` -- Runs a list of coroutines concurrently (wrapping `asyncio.gather()`) and calls `on_progress(completed, total)` as each one finishes. Preserves input order in the returned list; if `on_progress` is `None` it behaves like a plain gather.
 
 ## Implemented Probes
 
@@ -46,13 +47,13 @@ The three implemented per-citation probes form a mutually exclusive, collectivel
 
 New probes should follow these conventions:
 
-- **Module location:** `probes/<probe_name>.py` with a public async function `run_<probe_name>_probe(section_result, section_evidence, context) -> ProbeResult`.
+- **Module location:** `probes/<probe_name>.py` with a public async function `run_<probe_name>_probe(section_result, section_evidence, context, on_progress: Callable[[int, int], Awaitable[None]] | None = None) -> ProbeResult`. The dispatcher `run_probes` passes `on_progress` through to each probe; accept it and forward it to `gather_with_progress` so per-citation progress is reported.
 - **Registration:** Decorate the public function with `@register_probe` (imported from `probes`), then add `from probes import <module>` to `probes/__init__.py` to trigger registration at import time.
 - **Judge response schema:** Each probe defines its own `_JudgeResponse(BaseModel)` with `Literal` verdict types and probe-specific fields. This model is passed to `call_judge()` as the `response_schema` for structured output parsing.
 - **Verdict models:** Use `CitationVerdict` for per-citation probes, `SectionVerdict` for per-section probes. Add new `BaseVerdict` subclasses in `models.py` if neither fits.
 - **Score derivation:** Define a `_VERDICT_SCORES` dict mapping verdict strings to floats. Derive `score` from the verdict on the caller side -- do not ask the LM to return a score.
 - **Prompt templates:** Live in `probes/_prompts.py`. Strip any metadata (citation markers, section numbering) that could bias the judge.
-- **Concurrency:** Run all judge calls for a section concurrently via `asyncio.gather()`.
+- **Concurrency:** Run all judge calls for a section concurrently via the shared `gather_with_progress(tasks, on_progress)` helper from `probes/_judge.py`. It wraps `asyncio.gather()` and additionally reports progress by invoking the `on_progress` callback with `(completed, total)` as each judge call finishes.
 - **Graceful degradation:** Never crash the pipeline. If a judge call fails, record verdict as `PARSE_ERROR` with score 0.0 and the exception message as rationale.
 - **Aggregation:** Populate `ProbeResult.summary` with probe-specific metrics (e.g., `num_supported`, `num_citations_checked`). Use `ProbeResult.mean_score` for the overall section score.
 - **Uses shared infra:** Call `call_judge()` from `probes/_judge.py` with `context.infra.openai_client`. Do not use the Agents SDK Runner.

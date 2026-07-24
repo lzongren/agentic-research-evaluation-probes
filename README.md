@@ -65,8 +65,8 @@ All agents share a `ResearchContext` containing immutable `ResearchInfrastructur
 
 ```shell
 # Clone the repository
-git clone https://github.com/usnistgov/open-deep-research.git
-cd open-deep-research
+git clone https://github.com/usnistgov/agentic-research-evaluation-probes.git
+cd agentic-research-evaluation-probes
 
 # Create and activate virtual environment
 uv venv --python=3.12
