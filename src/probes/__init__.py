@@ -31,6 +31,7 @@ def register_probe(func: ProbeFunc) -> ProbeFunc:
 from probes import faithfulness as _faithfulness  # noqa: F401, E402
 from probes import completeness as _completeness  # noqa: F401, E402
 from probes import sufficiency as _sufficiency  # noqa: F401, E402
+from probes import groundedness as _groundedness  # noqa: F401, E402
 
 # Log registered probes
 print(f"Registered {len(_PROBE_REGISTRY)} probes: {[func.__name__ for func in _PROBE_REGISTRY]}")

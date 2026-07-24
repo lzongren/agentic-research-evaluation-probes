@@ -150,3 +150,47 @@ The citation is used as a technicality to bypass the requirement for evidence. T
 
 The boundary between MINOR_OVERREACH and SIGNIFICANT_OVERREACH is the magnitude of the conceptual leap: could the claim be fixed with minor language softening, or does it require fundamentally different evidence?
 """
+
+CLAIM_GROUNDEDNESS_PROMPT = """You are a citation groundedness auditor. Your task is to evaluate citation *recall*: whether a sentence that carries NO citation marker of its own should have one. The other probes check whether existing citations are well-used (precision); you check the opposite direction — factual claims that were written with no attribution at all (an error of omission). Not every uncited sentence is a failure: transitions, framing, clearly-signalled author interpretation, and common knowledge do not require citations, and a claim may already be covered by a citation on an immediately adjacent sentence.
+
+## Target sentence being checked
+This is the uncited sentence under evaluation:
+
+{target_sentence}
+
+## Section context (target sentence marked)
+The target sentence is wrapped in <mark> tags below. Read the surrounding sentences — an immediately adjacent sentence may carry a citation that already covers this fact.
+
+{marked_section_context}
+
+## Available evidence for this section
+The following sources were retrieved for this section, as a compact JSON list. Use them to judge whether an uncited factual claim is nonetheless *supportable* by an available source (making it a genuine recall miss) versus author interpretation or common knowledge that no source is expected to back.
+
+{available_evidence}
+
+## Evaluation instructions
+
+**Step 1 — Classify the sentence.** Read the marked sentence in its section context and decide what kind of statement it is:
+- **FACTUAL_CLAIM** — a verifiable, check-worthy assertion of fact (a finding, statistic, event, attribution, or specific claim about the world) that a reader would expect to be backed by a source.
+- **INTERPRETATION_OR_OPINION** — the author's own analysis, synthesis, judgment, or clearly-framed opinion, not presented as a sourced fact.
+- **TRANSITION_OR_META** — a transition, framing sentence, section signpost, question, or other meta-text that asserts no external fact.
+- **COMMON_KNOWLEDGE** — a fact so widely known within the domain that attribution is not expected.
+- **RESTATES_ADJACENT_CITED** — restates, summarizes, or directly continues a factual claim that an immediately adjacent sentence already supports with a citation.
+
+**Step 2 — Adjacency and support analysis.** For a FACTUAL_CLAIM, determine two things: (a) whether an immediately adjacent sentence carries a citation that covers the same fact (apply the Contextual Adjacency Rule below), and (b) whether any source in the available evidence could support the claim if it were cited. State your reasoning.
+
+**Contextual Adjacency Rule:** Do NOT penalize a sentence whose fact is already attributed by an immediately adjacent citation. Research prose routinely places one citation marker on a sentence and lets it cover the immediately following sentence that elaborates the same fact. Only treat a factual claim as ungrounded when it introduces a NEW fact that no neighboring citation covers.
+
+**Step 3 — Verdict.** Apply the rubric:
+
+### GROUNDED (recall contribution: 1.0)
+A check-worthy FACTUAL_CLAIM that is adequately attributed by an immediately adjacent citation covering the same fact (Contextual Adjacency Rule). The claim is not orphaned — a reader can trace it to a source.
+
+### UNSUPPORTED (recall contribution: 0.0)
+A check-worthy FACTUAL_CLAIM that carries no citation of its own AND is not covered by any adjacent citation. This is an ungrounded assertion — a recall failure — regardless of whether the available evidence happens to contain a source that could have supported it.
+
+### NOT_APPLICABLE (excluded from scoring)
+The sentence is not a check-worthy factual claim: it is an INTERPRETATION_OR_OPINION, a TRANSITION_OR_META sentence, COMMON_KNOWLEDGE, or it RESTATES_ADJACENT_CITED material. These sentences are not expected to carry their own citation and are excluded from the recall denominator entirely.
+
+Classify FIRST, then decide grounding. When in doubt between UNSUPPORTED and NOT_APPLICABLE, ask whether a careful reader would expect a citation on this sentence: if yes and none is reachable, it is UNSUPPORTED; if the sentence is genuinely interpretation, transition, or common knowledge, it is NOT_APPLICABLE.
+"""

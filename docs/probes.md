@@ -22,13 +22,16 @@ Evaluation probes are LM-judge evaluators that run after each section is written
 
 ## Implemented Probes
 
-The three implemented per-citation probes form a mutually exclusive, collectively exhaustive evaluation of how a citation is used. Each characterizes a distinct direction of evaluation:
+The first three probes are per-citation checks that form a mutually exclusive, collectively exhaustive evaluation of how a citation is used; the fourth (groundedness) is their per-section recall complement. Each characterizes a distinct direction of evaluation:
 
 | Probe | Direction | Question |
 |---|---|---|
 | Faithfulness | Anti-hallucination | Does the source say what the text claims? |
 | Completeness | Anti-cherry-picking | Did the text capture the source's full message? |
 | Sufficiency | Anti-overreaching | Does the source carry the burden of proof the claim requires? |
+| Groundedness | Recall / anti-omission | Are there factual claims with no citation at all? |
+
+The first three are per-citation *precision* checks: they only fire when a `[^N]` marker exists and ask whether that citation is well-used. Groundedness is their MECE complement — it measures citation *recall* by looking at sentences that carry *no* citation and asking whether any of them are factual claims that should have been attributed.
 
 - **Citation Faithfulness** (`probes/faithfulness.py`) -- For each `[^N]` citation in a section, extracts the citing sentence (with all `[^N]` markers stripped to avoid confusing the judge), resolves the cited source chunk from evidence, and asks an LM judge: "does the source passage actually support the claim in this sentence?" Scores each citation as SUPPORTED (1.0), PARTIALLY_SUPPORTED (0.5), or NOT_SUPPORTED (0.0). This looks at *precision/faithfulness* -- errors of commission (claiming something the source doesn't say), not errors of omission.
 
@@ -41,6 +44,12 @@ The three implemented per-citation probes form a mutually exclusive, collectivel
   4. **Compound Claim Partiality** -- Sentence asserts A, B, and C; citation only supports A.
 
   The prompt injects the specific `[^N]` citation ID being evaluated so the judge knows its role in multi-citation sentences. The target citing sentence is isolated in its own block before the full section context to reduce cognitive load. The Contextual Adjacency Rule instructs the judge to assume sibling citations cover other parts of a compound claim unless it is blatantly obvious they do not -- the judge evaluates only whether its assigned source supports its portion of the claim. Uses a chain-of-thought judge schema (`claim_burden_analysis` -> `evidence_capacity_analysis` -> `evidentiary_gap_analysis` -> `unsupported_elements` -> `verdict`). Scores each citation as FULLY_SUFFICIENT (1.0), MINOR_OVERREACH (0.7), SIGNIFICANT_OVERREACH (0.3), or UNSUPPORTED_FIG_LEAF (0.0).
+
+- **Section Groundedness** (`probes/groundedness.py`) -- The recall complement of the three precision probes, and the first *per-section* probe (it emits a single `SectionVerdict`, not one verdict per citation). It measures **citation recall**: of all the check-worthy factual claims in a section, what fraction are actually attributed? The probe extracts every sentence with no `[^N]` marker (via `extract_uncited_sentences`), then asks an LM judge to first *classify* each sentence -- FACTUAL_CLAIM, INTERPRETATION_OR_OPINION, TRANSITION_OR_META, COMMON_KNOWLEDGE, or RESTATES_ADJACENT_CITED -- and then decide grounding. A check-worthy factual claim covered by an immediately adjacent citation is GROUNDED (1.0); one with no citation and no adjacent coverage is UNSUPPORTED (0.0, a recall failure); everything non-check-worthy is NOT_APPLICABLE and excluded from the recall denominator. The judge is given a compact view of the section's available evidence so it can distinguish a genuine recall miss (a supportable claim left uncited) from author interpretation or common knowledge. Recall is computed from verdict counts (never asked of the LM); `PARSE_ERROR` is treated as UNSUPPORTED so failures are conservative, and a section with no check-worthy uncited claims scores 1.0. The section-level recall is mapped to a categorical label via tunable thresholds: FULLY_GROUNDED (1.0), MINOR_GAPS (>=0.8), SIGNIFICANT_GAPS (>=0.5), else UNGROUNDED. Uses a chain-of-thought judge schema (`claim_analysis` -> `adjacency_and_support_analysis` -> `rationale` -> `claim_type` -> `verdict`).
+
+  ### Prior art
+
+  Splitting attribution evaluation into precision and recall follows the **ALCE** benchmark (Gao, Tianyu, et al. "Enabling Large Language Models to Generate Text with Citations." EMNLP 2023), which defines both citation *precision* and citation *recall* for LLM-generated text. Judging whether an uncited statement is nonetheless supportable from the retrieved sources is the *groundedness* dimension of **RAGAS** (Es, Shahul, et al. "RAGAS: Automated Evaluation of Retrieval Augmented Generation." 2023) and the groundedness leg of TruLens's **RAG triad**. The per-sentence "is this a check-worthy factual claim?" classification step draws on **FActScore** (Min, Sewon, et al. "FActScore." EMNLP 2023), which decomposes generated text into atomic factual claims and verifies each independently.
 
 ## Design Patterns for New Probes
 

@@ -230,13 +230,16 @@ All artifacts are stored in a `ldr_index/` directory inside the corpus directory
 
 After each section is written, evaluation probes run automatically as LM-judge evaluators. Each probe is registered via `@register_probe` in `probes/` and called by the dispatcher in `probes/__init__.py`.
 
-Three probes are implemented, covering largely orthogonal dimensions of citation quality:
+Four probes are implemented, covering largely orthogonal dimensions of citation quality:
 
 | Probe | Module | Question |
 |---|---|---|
 | **Faithfulness** | `probes/faithfulness.py` | Does the source passage actually support the claim? (anti-hallucination) |
 | **Completeness** | `probes/completeness.py` | Does the citing text accurately represent the source's full message, epistemic weight, and scope? (anti-cherry-picking) |
 | **Sufficiency** | `probes/sufficiency.py` | Does the source carry the burden of proof the claim requires, or does the author overreach? (anti-overreaching) |
+| **Groundedness** | `probes/groundedness.py` | Are there factual claims with no citation at all? Measures citation recall over a section. (anti-omission) |
+
+The first three are per-citation *precision* checks -- they only fire where a `[^N]` marker exists. Groundedness is their recall complement: it scans the sentences that carry *no* citation and flags factual claims that should have been attributed, scoring the section as a whole.
 
 Probe results are stored on `SectionResult.probe_results` (keyed by probe name) and serialized to `context_state.json` as part of the audit trail.
 

@@ -55,6 +55,19 @@ def extract_citation_triples(content: str) -> list[CitationTriple]:
     return triples
 
 
+def extract_uncited_sentences(content: str) -> list[str]:
+    """Return the stripped sentences from section markdown that carry no [^N] citation marker."""
+    uncited: list[str] = []
+    for sentence in SENTENCE_SPLIT_RE.split(content):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        if CITATION_RE.search(sentence):
+            continue
+        uncited.append(sentence)
+    return uncited
+
+
 def mark_sentence_in_context(section_content: str, raw_sentence: str) -> str:
     """Wrap the target sentence in <mark> tags within the section content.
 
